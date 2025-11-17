@@ -3,23 +3,18 @@ import 'package:smart_control/Devices_Structure/Devices_Structure_Json.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smart_control/Main_Screens/Account_Profile_Page/Profile_Page.dart';
 import '../Drawer_Access_Main/Export_Import/Export_Json.dart';
 import '../Drawer_Access_Main/Export_Import/Import_Json.dart';
 import '../Drawer_Access_Main/Global_Topic/Topic_Load.dart';
 import '../Drawer_Access_Main/about_swaro.dart';
 import '../MQTT_STRUCTURE/MQTT_SETUP.dart';
 import '../Drawer_Access_Main/Tabular_Stored_Data.dart';
-import '../Temprature_Box/CardBaseTempratrure/CardBaseTemp.dart';
-import '../Temprature_Box/CardBaseTempratrure/Weather_Provider.dart';
-import '../Temprature_Box/Parameter_Box.dart';
-import '../Temprature_Box/Weather_Provider.dart';
 import '../Drawer_Access_Main/Global_Topic/Global_Topics.dart';
 import '../Drawer_Access_Main/Subscribe_Data_Log.dart';
 import '../utils/global_controller.dart';
 import 'Account_Profile_Page/Main_Setting_Page.dart';
 import 'Card_Map_Base_Screen_Widget/Card_Base_Screen.dart';
-import 'Card_Map_Base_Screen_Widget/Map_Base_Screen.dart';
-import 'Scenes/Active_Provider.dart';
 import 'Scenes/All_Scenes_Access.dart';
 
 
@@ -83,16 +78,6 @@ class ChatScreenState extends State<ChatScreen> {
     usernameNotifier.addListener(_handleUsernameChange);
     _loadDevices();
     loadTopics();
-    Future.microtask(() {
-      print("🟢 About to fetch AQI & UV");
-      Provider.of<WeatherProvider>(context, listen: false).fetchAQIAndUV();
-    });
-    Future.microtask(() {
-      print("🟢 About to fetch AQI & UV for Cards ");
-      Provider
-          .of<CardBaseWeatherProvider>(context, listen: false)
-          .cardFetchAQIAndUV();
-    });
   }
 
   @override
@@ -580,9 +565,10 @@ class ChatScreenState extends State<ChatScreen> {
   Future<void> _loadToggleState() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _showHome = prefs.getBool('showHome') ?? true; // default to card
+      _showHome = prefs.getBool('showHome') ?? true;
     });
   }
+
 
 
   @override
@@ -619,25 +605,67 @@ class ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildPortraitBodyCard(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double initialFraction = 310 / constraints.maxHeight;
+        final double minFraction = 180 / constraints.maxHeight;
 
-    return Column(
-      children: [
+        return Stack(
+          children: [
+            Column(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: CardBaseScreen(),
+                  ),
+                ),
+              ],
+            ),
 
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: CardBaseScreen(),
-          ),
-        ),
+            DraggableScrollableSheet(
+              initialChildSize: initialFraction,
+              minChildSize: minFraction,
+              maxChildSize: initialFraction, // still locked
 
-        SizedBox(
-          height: 300,
-          width: double.infinity,
-          child: DynamicSceneScreen(),
-        ),
-      ],
+              builder: (context, scrollController) {
+                return Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xff171717),
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                  ),
+                  padding: const EdgeInsets.all(14),
+
+                  child: SingleChildScrollView(
+                    controller: scrollController, // ❗ Keep it
+                    physics: const BouncingScrollPhysics(), // ✔ scrolling allowed
+
+                    child: Column(
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 55,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: Colors.grey[500],
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        DynamicSceneScreen(), // ❗ REMOVE FIXED HEIGHT
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
-
   }
 
   Widget _buildDrawer(BuildContext context) {
@@ -741,7 +769,7 @@ class ChatScreenState extends State<ChatScreen> {
                 ),
           ),
           ListTile(
-            leading: const Icon(Icons.get_app, color: Colors.blueAccent),
+            leading: const Icon(Icons.get_app, color: Color(0xff00A1F1)),
             title: const Text(
                 "Show Subscribed Data", style: TextStyle(color: Colors.white)),
             onTap: () =>
@@ -768,7 +796,7 @@ class ChatScreenState extends State<ChatScreen> {
           ),
 
           ListTile(
-            leading: const Icon(Icons.download, color: Colors.blue),
+            leading: const Icon(Icons.download, color: Color(0xff00A1F1)),
             title: const Text(
                 "Import Data", style: TextStyle(color: Colors.white)),
             onTap: () => _showImportDialog(context),
@@ -817,7 +845,7 @@ class ChatScreenState extends State<ChatScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => SettingsPage()),
+                        MaterialPageRoute(builder: (context) => ProfilePage()),
                       );
                     },
                     child: Row(

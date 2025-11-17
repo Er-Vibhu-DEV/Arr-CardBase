@@ -96,30 +96,26 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(height: 10),
 
-
-
-              GestureDetector(
-                onTap: _pickImage, // Tap avatar to pick
-                child: CircleAvatar(
-                  radius: 60,
-                  backgroundColor: Colors.grey,
-                  backgroundImage: _image != null ? FileImage(_image!) : null,
-                  child: _image == null
-                      ? const Icon(Icons.person, size: 60, color: Colors.white70)
-                      : null,
-                ),
-              ),
-              const SizedBox(height: 5),
-              TextButton.icon(
-                onPressed: _pickImage, // Tap button to pick
-                icon: const Icon(Icons.edit, color: Colors.green),
-                label: const Text(
-                  "Edit",
-                  style: TextStyle(color: Colors.green, fontSize: 15),
-                ),
-              ),
+              // GestureDetector(
+              //   onTap: _pickImage, // Tap avatar to pick
+              //   child: CircleAvatar(
+              //     radius: 60,
+              //     backgroundColor: Colors.grey,
+              //     backgroundImage: _image != null ? FileImage(_image!) : null,
+              //     child: _image == null
+              //         ? const Icon(Icons.person, size: 60, color: Colors.white70)
+              //         : null,
+              //   ),
+              // ),
+              // TextButton.icon(
+              //   onPressed: _pickImage, // Tap button to pick
+              //   icon: const Icon(Icons.edit, color: Colors.green),
+              //   label: const Text(
+              //     "Edit",
+              //     style: TextStyle(color: Colors.green, fontSize: 15),
+              //   ),
+              // ),
 
               const SizedBox(height: 30),
 

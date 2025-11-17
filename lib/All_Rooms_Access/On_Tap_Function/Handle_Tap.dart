@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:smart_control/Control_Box/Exhaust.dart';
-import '../../Control_Box/Group Random Lights.dart';
+import '../../Control_Box/Group Roof Lights.dart';
+import '../../Control_Box/Group Strips.dart';
 import '../../Control_Box/SMPS Controller.dart';
-import '../../Control_Box/ac.dart';
 import '../../Control_Box/cob.dart';
-import '../../Control_Box/fan.dart';
-import '../../Control_Box/individual_box.dart';
 import '../../Control_Box/relay.dart';
 import '../../Control_Box/strip_light.dart';
 import '../../Control_Box/subnode_supply.dart';
 import '../../Devices_Structure/Devices_Structure_Json.dart';
 import '../../MQTT_STRUCTURE/MQTT_SETUP.dart';
+import '../../utils/global_controller.dart';
 
 
 typedef UpdateDeviceNameCallback = void Function(String newName);
@@ -68,11 +66,11 @@ Future<void> handleDeviceTap({
 
 
   /// 1. Handle Group Devices first
-  if (lowerName.contains("group single light")) {
+  if (lowerName.contains("group strip")) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => GroupLights(
+        builder: (context) => GroupStrip(
           deviceId: "",
           deviceLocation: '',
           device: device,
@@ -82,57 +80,15 @@ Future<void> handleDeviceTap({
           mqttService: mqttService,
         ),
       ),
-    );
-  }
-  else if (lowerName.contains("group fan")) {
-    // Navigator.push(
-    //   context,
-    //   MaterialPageRoute(
-    //     builder: (context) => FanGroup(
-    //       device: device,
-    //       isOn: savedState,
-    //       onToggle: toggleHandler,
-    //       onNameChanged: updateDeviceName,
-    //       mqttService: mqttService,
-    //     ),
-    //   ),
-    // );
-  }
-  else if (lowerName.contains("group strip")) {
-    // Navigator.push(
-    //   context,
-    //   MaterialPageRoute(
-    //     builder: (context) => GroupStrip(
-    //       device: device,
-    //       isOn: savedState,
-    //       onToggle: toggleHandler,
-    //       onNameChanged: updateDeviceName,
-    //       mqttService: mqttService,
-    //     ),
-    //   ),
-    // );
-  }
-  else if (lowerName.contains("group light")) {
-    // Navigator.push(
-    //   context,
-    //   MaterialPageRoute(
-    //     builder: (context) => GroupSubnode(
-    //       device: device,
-    //       isOn: savedState,
-    //       onToggle: toggleHandler,
-    //       onNameChanged: updateDeviceName,
-    //       mqttService: mqttService,
-    //     ),
-    //   ),
-    // );
-  }
+    ).then((_) {
+      deviceRefreshNotifier.value = true;
+    });
 
-  /// 2. Handle Individual Devices after
-  else if (lowerName.contains("fan")) {
+  } else if (lowerName.contains("group light")) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Fan(
+        builder: (context) => GroupSubnode(
           deviceId: "",
           deviceLocation: '',
           device: device,
@@ -142,8 +98,12 @@ Future<void> handleDeviceTap({
           mqttService: mqttService,
         ),
       ),
-    );
+    ).then((_) {
+      deviceRefreshNotifier.value = true;
+    });
   }
+  /// 2. Handle Individual Devices after
+
   else if (lowerName.contains("subnode supply")) {Navigator.push(context,
         MaterialPageRoute(
           builder: (context) => SubNodeSupply(
@@ -156,7 +116,10 @@ Future<void> handleDeviceTap({
             mqttService: mqttService,
           ),
         ),
-    );}
+    ).then((_) {
+    deviceRefreshNotifier.value = true;
+  });
+  }
   else if (lowerName.contains("strip light")) {
     Navigator.push(
       context,
@@ -171,9 +134,13 @@ Future<void> handleDeviceTap({
           mqttService: mqttService,
         ),
       ),
-    );
+    ).then((_) {
+      deviceRefreshNotifier.value = true;
+    });
   }
-  else if (lowerName.contains("relay")) { Navigator.push( context,
+  else if (lowerName.contains("relay")) {
+    Navigator.push(
+      context,
       MaterialPageRoute(
         builder: (context) => Relay(
           deviceId: "",
@@ -185,39 +152,10 @@ Future<void> handleDeviceTap({
           mqttService: mqttService,
         ),
       ),
-    ); }
-  else if (lowerName.contains("exhaust")) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => Exhaust(
-          deviceId: "",
-          deviceLocation: '',
-          device: device,
-          isOn: savedState,
-          onToggle: toggleHandler,
-          onNameChanged: updateDeviceName,
-          mqttService: mqttService,
-        ),
-      ),
-    );
+    ).then((_) {
+      deviceRefreshNotifier.value = true;
+    });
   }
-  // else if (lowerName.contains("curtain")) {
-  //   Navigator.push(
-  //     context,
-  //     MaterialPageRoute(
-  //       builder: (context) => Curtain(
-  //         deviceId: "",
-  //         deviceLocation: '',
-  //         device: device,
-  //         isOn: savedState,
-  //         onToggle: toggleHandler,
-  //         onNameChanged: updateDeviceName,
-  //         mqttService: mqttService,
-  //       ),
-  //     ),
-  //   );
-  // }
   else if (lowerName.contains("dimmer")) {
     Navigator.push(
       context,
@@ -232,72 +170,10 @@ Future<void> handleDeviceTap({
           mqttService: mqttService,
         ),
       ),
-    );
+    ).then((_) {
+      deviceRefreshNotifier.value = true;
+    });
   }
-  else if (lowerName.contains("ac")) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => Ac(
-          deviceId: "",
-          deviceLocation: '',
-          device: device,
-          isOn: savedState,
-          onToggle: toggleHandler,
-          onNameChanged: updateDeviceName,
-          mqttService: mqttService,
-        ),
-      ),
-    );
-  }
-  else if (lowerName.contains("individual subnode") || lowerName.contains("individual strip")) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => IndividualBox(
-          deviceId: "",
-          deviceLocation: '',
-          device: device,
-          isOn: savedState,
-          onToggle: toggleHandler,
-          onNameChanged: updateDeviceName,
-          mqttService: mqttService,
-        ),
-      ),
-    );
-  }
-  // else if (lowerName.contains("sensor")) {
-  //   Navigator.push(
-  //     context,
-  //     MaterialPageRoute(
-  //       builder: (context) => Sensor(
-  //         deviceId: "",
-  //         deviceLocation: '',
-  //         device: device,
-  //         isOn: savedState,
-  //         onToggle: toggleHandler,
-  //         onNameChanged: updateDeviceName,
-  //         mqttService: mqttService,
-  //       ),
-  //     ),
-  //   );
-  // }
-  // else if (lowerName.contains("rgb strip")) {
-  //   Navigator.push(
-  //     context,
-  //     MaterialPageRoute(
-  //       builder: (context) => RGBStrip(
-  //         deviceId: "",
-  //         deviceLocation: '',
-  //         device: device,
-  //         isOn: savedState,
-  //         onToggle: toggleHandler,
-  //         onNameChanged: updateDeviceName,
-  //         mqttService: mqttService,
-  //       ),
-  //     ),
-  //   );
-  // }
   else if (lowerName.contains("smps")) {
     Navigator.push(
       context,

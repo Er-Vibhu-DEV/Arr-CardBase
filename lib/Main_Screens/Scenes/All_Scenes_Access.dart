@@ -34,10 +34,22 @@ class _DynamicSceneScreenState extends State<DynamicSceneScreen> {
     });
   }
 
+  Future<void> _saveActiveSceneStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    bool hasActiveScene = _deviceStates.values.any((state) => state == true);
+
+    final String status = hasActiveScene ? "Active" : "Inactive";
+
+    await prefs.setString("active-scene", status);
+
+    debugPrint("🔥 Active Scene Saved: $status");
+  }
+
   Future<void> _loadAllTopics() async {
     final List<String> predefinedTopics = [
-      'arr/center',
-      'arr/left',
+      'arr/center/in',
+      'arr/left/in',
     ];
 
     setState(() {
@@ -121,12 +133,6 @@ class _DynamicSceneScreenState extends State<DynamicSceneScreen> {
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
               ),
-            ),
-            IconButton(
-              onPressed: null,
-              icon: const Icon(Icons.add, color: Colors.white, size: 30),
-              splashRadius: 15,
-              tooltip: "Add Scene",
             ),
           ],
         ),
@@ -262,9 +268,18 @@ class _DynamicSceneScreenState extends State<DynamicSceneScreen> {
                         context: context,
                         builder: (BuildContext context) {
                           return AlertDialog(
-                            title: const Text("⚠️ Confirm Device Action"),
+                            backgroundColor: const Color(0xff171717),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                            title: const Text(
+                              "Continue with the changes?",
+                              style: TextStyle(color: Colors.white, fontSize: 22),
+                            ),
                             content: const Text(
-                                "Are you sure you want to change this scene state?"),
+                              "Are you sure you want to change the scene?",
+                              style: TextStyle(color: Colors.white),
+                            ),
                             actions: [
                               TextButton(
                                 onPressed: () =>
@@ -272,23 +287,22 @@ class _DynamicSceneScreenState extends State<DynamicSceneScreen> {
                                 child: const Text("Cancel"),
                               ),
                               ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Color(0xff0071A9),
+
+                                  foregroundColor: Colors.white,
+                                ),
                                 onPressed: () async {
                                   Navigator.pop(context);
-                                  final newState =
-                                  !(_deviceStates[key] ?? false);
+                                  final newState = !(_deviceStates[key] ?? false);
 
                                   setState(() {
-
                                     if (newState) {
                                       for (var other in _scenes) {
-                                        final otherKey =
-                                            "scene_${other['id']}";
-                                        if (otherKey != key &&
-                                            (_deviceStates[otherKey] ??
-                                                false)) {
+                                        final otherKey = "scene_${other['id']}";
+                                        if (otherKey != key && (_deviceStates[otherKey] ?? false)) {
                                           _deviceStates[otherKey] = false;
-                                          _saveDeviceState(
-                                              otherKey, false);
+                                          _saveDeviceState(otherKey, false);
                                         }
                                       }
                                     }
@@ -297,13 +311,15 @@ class _DynamicSceneScreenState extends State<DynamicSceneScreen> {
                                     _saveDeviceState(key, newState);
                                   });
 
-                                  final message = newState
-                                      ? "#*6*$id*1*1*#"
-                                      : "#*6*$id*0*1*#";
-                                  await _publishToAllTopics(
-                                      mqttService, message);
+                                  await _saveActiveSceneStatus();
+
+                                  final message = newState ? "#*6*$id*1*1*#" : "#*6*$id*0*1*#";
+                                  await _publishToAllTopics(mqttService, message);
                                 },
-                                child: const Text("Yes"),
+                                child: const Text(
+                                  "Yes",
+                                  style: TextStyle(color: Colors.white),
+                                ),
                               ),
                             ],
                           );

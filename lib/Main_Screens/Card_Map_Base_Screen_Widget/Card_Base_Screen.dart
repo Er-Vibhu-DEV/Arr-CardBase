@@ -38,6 +38,12 @@ class _CardBaseScreenState extends State<CardBaseScreen>  with TickerProviderSta
     super.dispose();
   }
 
+  Future<bool> _isAnySceneActive() async {
+    final prefs = await SharedPreferences.getInstance();
+    final status = prefs.getString("active-scene") ?? "Inactive";
+    return status == "Active";
+  }
+
   Future<void> _initProviderRooms() async {
     final prefs = await SharedPreferences.getInstance();
     final savedRooms = prefs.getStringList('main_rooms') ?? [];
@@ -312,7 +318,7 @@ class _CardBaseScreenState extends State<CardBaseScreen>  with TickerProviderSta
       ),
       body: Stack(
         children: [
-         _buildMainBody(favorites, roomProvider),
+          _buildMainBody(favorites, roomProvider),
         ],
       ),
     );
@@ -335,24 +341,54 @@ class _CardBaseScreenState extends State<CardBaseScreen>  with TickerProviderSta
             itemCount: _rooms.length,
             itemBuilder: (context, index) {
               final roomName = _rooms[index];
-              final isActive = roomProvider.activeRoom == roomName;
 
               return GestureDetector(
-                onTap: () {
-                  final isActive = roomProvider.activeRoom == roomName;
-                  roomProvider.setActiveRoom(isActive ? null : roomName);
+                onTap: () async {
+                  final isActive = await _isAnySceneActive();
+
+                  if (!isActive) {
+                    showDialog(
+                      context: context,
+                      builder: (context) {
+                        return AlertDialog(
+                          backgroundColor: const Color(0xff171717),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          title: const Text(
+                            "Scene Inactive",
+                            style: TextStyle(color: Colors.white, fontSize: 23),
+                          ),
+                          content: const Text(
+                            "To continue, please activate any available scene.",
+                            style: TextStyle(color: Colors.white70, fontSize: 16),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text(
+                                "OK",
+                                style: TextStyle(color: Colors.blue),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                    return; // stop navigation
+                  }
+
+                  // ✅ Scene active → Allow navigation
+                  roomProvider.setActiveRoom(roomName);
+                  _openAllRoomAccess(context, roomName);
                 },
-                onDoubleTap: () => _openAllRoomAccess(context, roomName),
+
+
+
                 onLongPress: () => _handleLongPress(roomName),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: isActive
-                        ? Colors.blue.withOpacity(0.15)
-                        : Colors.transparent,
-                    border: Border.all(
-                      color: isActive ? Colors.blueAccent : Colors.grey,
-                      width: 2,
-                    ),
+                    color: Color(0xff171717),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Center(
@@ -368,6 +404,7 @@ class _CardBaseScreenState extends State<CardBaseScreen>  with TickerProviderSta
                   ),
                 ),
               );
+
             },
           ),
         ),
@@ -396,11 +433,6 @@ class _CardBaseScreenState extends State<CardBaseScreen>  with TickerProviderSta
                 builder: (context, value, child) {
                   return Transform.translate(
                     offset: Offset(0, value),
-                    child: const Icon(
-                      Icons.keyboard_arrow_down,
-                      color: Colors.white,
-                      size: 35,
-                    ),
                   );
                 },
               ),
@@ -409,6 +441,5 @@ class _CardBaseScreenState extends State<CardBaseScreen>  with TickerProviderSta
       ],
     );
   }
+
 }
-
-

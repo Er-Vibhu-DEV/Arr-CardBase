@@ -109,7 +109,7 @@ class _SubNodeSupplyState extends State<SubNodeSupply> {
           _location = (json['location'] ?? _location).toString();
           _roomName = (json['roomName'] ?? _roomName).toString();
           _elementId = (json['element'] ?? _elementId).toString();
-          _mqttTopic = globalPub ?? _mqttTopic; // safe assignment
+          _mqttTopic = globalPub ?? _mqttTopic;
           internalUpdate = true;
         });
         return;
@@ -323,6 +323,7 @@ class _SubNodeSupplyState extends State<SubNodeSupply> {
           : const SizedBox.shrink(),
     );
   }
+
 
 
   @override

@@ -45,7 +45,6 @@ class _SMPSControllerState extends State<SMPSController> {
   String _mqttTopic = '';
   bool _showFirstContainer = false;
   bool _showSecondContainer = false;
-  Timer? _pauseTimer;
 
   @override
   void initState() {
@@ -64,7 +63,6 @@ class _SMPSControllerState extends State<SMPSController> {
   @override
   void dispose() {
     deviceRefreshNotifier.removeListener(_loadState);
-    _pauseTimer?.cancel();
     super.dispose();
   }
 
@@ -107,7 +105,7 @@ class _SMPSControllerState extends State<SMPSController> {
           _location = (json['location'] ?? _location).toString();
           _roomName = (json['roomName'] ?? _roomName).toString();
           _elementId = (json['element'] ?? _elementId).toString();
-          _mqttTopic = globalPub ?? _mqttTopic; // safe assignment
+          _mqttTopic = globalPub ?? _mqttTopic;
           internalUpdate = true;
         });
         return;
@@ -129,7 +127,7 @@ class _SMPSControllerState extends State<SMPSController> {
     final stripElementId = ids[1].trim();
     final String topic = _mqttTopic;
 
-    // ✅ Brightness update command only for strip
+
     final String message = '#*2*$stripElementId*2*$_brightness*#';
 
     if (widget.mqttService.isConnected) {
@@ -142,42 +140,42 @@ class _SMPSControllerState extends State<SMPSController> {
     widget.onToggle(value);
     _saveState();
 
-    final ids = _elementId.toString().split(',');
-
-    if (ids.length < 2) {
-      debugPrint('❌ Invalid element ID format: $_elementId');
+    if (!widget.mqttService.isConnected) {
+      print("⚠️ MQTT NOT CONNECTED! Cannot send messages");
       return;
     }
 
-    final relayElementId = ids[0].trim();
-    final stripElementId = ids[1].trim();
+    // Split element IDs
+    final ids = _elementId.toString().split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 
+    if (ids.isEmpty) {
+      debugPrint('❌ No element IDs found: $_elementId');
+      return;
+    }
+
+    final relayElementId = ids[0];
+    final stripElements = ids.sublist(1);
     final String topic = _mqttTopic;
 
-    // ✅ Relay command
-    final String relayMessage = value
-        ? '#*2*$relayElementId*2*1*#'
-        : '#*2*$relayElementId*2*0*#';
+    if (value) {
+      // 🔹 Turning ON
+      final relayMessage = '#*2*$relayElementId*2*1*#';
+      widget.mqttService.publish(topic, relayMessage);
 
-    // ✅ Strip command
-    final String stripMessage = value
-        ? '#*2*$stripElementId*2*$_brightness*#'
-        : '#*2*$stripElementId*2*0*#';
+      await Future.delayed(const Duration(seconds: 2));
 
-    if (widget.mqttService.isConnected) {
-      if (value) {
-        // 🔹 Turning ON: relay first, then strip
-        widget.mqttService.publish(topic, relayMessage);
-        await Future.delayed(const Duration(seconds: 2));
+      for (final stripId in stripElements) {
+        final stripMessage = '#*2*$stripId*2*$_brightness*#';
         widget.mqttService.publish(topic, stripMessage);
-      } else {
-        // 🔹 Turning OFF: strip first, then relay
-        widget.mqttService.publish(topic, stripMessage);
-        await Future.delayed(const Duration(seconds: 2));
-        widget.mqttService.publish(topic, relayMessage);
+        await Future.delayed(const Duration(milliseconds: 100));
       }
     } else {
-      print("⚠️ MQTT NOT CONNECTED! Cannot send messages");
+
+      for (final stripId in stripElements) {
+        final stripMessage = '#*2*$stripId*2*0*#';
+        widget.mqttService.publish(topic, stripMessage);
+        await Future.delayed(const Duration(milliseconds: 100));
+      }
     }
   }
 
@@ -357,7 +355,6 @@ class _SMPSControllerState extends State<SMPSController> {
     if (!brightnessNotifiers.containsKey(deviceKey)) {
       brightnessNotifiers[deviceKey] = ValueNotifier<int>(_brightness);
     }
-    ValueNotifier<int> deviceNotifier = brightnessNotifiers[deviceKey]!;
 
 
     return Scaffold(
@@ -439,6 +436,7 @@ class _SMPSControllerState extends State<SMPSController> {
 
           return Stack(
             children: [
+              // Background tap to dismiss panel
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () {
@@ -456,7 +454,9 @@ class _SMPSControllerState extends State<SMPSController> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          // Spacer to avoid overlap
                           const SizedBox(height: 90),
+
                           SizedBox(
                             height: screenHeight * 0.8,
                             child: Column(
@@ -552,30 +552,18 @@ class _SMPSControllerState extends State<SMPSController> {
                                                 max: 255,
                                                 divisions: 254,
                                                 value: _brightness.toDouble().clamp(1.0, 255.0),
-                                                onChanged: _isOn
-                                                    ? (value) {
-                                                  // Only allow sliding if device is ON
-                                                  if (!sliderActive) sliderActive = true;
-                                                  setState(() => _brightness = value.round());
-                                                  _pauseTimer?.cancel();
-                                                  _pauseTimer = Timer(
-                                                    const Duration(milliseconds: 300),
-                                                        () => _updateBrightness(value),
-                                                  );
-                                                }
-                                                    : null, // disables the slider when _isOn is false
-                                                onChangeEnd: _isOn
-                                                    ? (value) {
-                                                  _pauseTimer?.cancel();
-                                                  _updateBrightness(value);
-                                                  if (deviceNotifier.value != value.round()) {
-                                                    deviceNotifier.value = value.round();
+                                                onChanged: (value) {
+                                                  if (!_isOn) {
+                                                    return;
                                                   }
-                                                  sliderActive = false;
-                                                }
-                                                    : null,
-                                              ),
 
+                                                  setState(() => _brightness = value.round());
+                                                },
+                                                onChangeEnd: (value) {
+                                                  if (!_isOn) return;
+                                                  _updateBrightness(value);
+                                                },
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -672,6 +660,7 @@ class _SMPSControllerState extends State<SMPSController> {
                     ),
                   ),
                 ),
+
             ],
           );
         },

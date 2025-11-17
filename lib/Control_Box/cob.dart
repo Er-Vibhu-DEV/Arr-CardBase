@@ -47,6 +47,8 @@ class _StripLightState extends State<Dimmer> {
   bool _showFirstContainer = false;
   bool _showSecondContainer = false;
   Timer? _pauseTimer;
+  List<String> _elements = [];
+
 
   @override
   void initState() {
@@ -64,11 +66,42 @@ class _StripLightState extends State<Dimmer> {
 
   @override
   void dispose() {
-    brightnessNotifiers[widget.device.deviceId]
-        ?.removeListener(_handleBrightnessUpdate);
     deviceRefreshNotifier.removeListener(_loadState);
     _pauseTimer?.cancel();
     super.dispose();
+  }
+
+  void _loadState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedDevices = prefs.getStringList('saved_devices') ?? [];
+    final globalPub = prefs.getString('saved_topic_${widget.device.roomName}');
+
+    if (!mounted) return;
+
+    for (final deviceStr in savedDevices) {
+      final json = jsonDecode(deviceStr);
+      if (json['deviceId'] == widget.device.deviceId) {
+        setState(() {
+          _brightness = (json['brightness'] ?? _brightness).clamp(0, 255);
+          _isOn = json['isOn'] ?? _isOn;
+          _location = (json['location'] ?? _location).toString();
+          _roomName = (json['roomName'] ?? _roomName).toString();
+          _mqttTopic = globalPub ?? _mqttTopic;
+          _elements = (prefs.getString('${widget.device.deviceId}_elements') ?? widget.device.element)
+
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+
+        });
+        print("📡 Loaded MQTT Topic: $_mqttTopic");
+        print("🏠 Loaded Room: $_roomName");
+        print("🔆 Loaded Brightness: $_brightness");
+        print("🧩 Loaded Elements: $_elements");
+        return;
+      }
+    }
   }
 
   void _saveState() async {
@@ -94,68 +127,52 @@ class _StripLightState extends State<Dimmer> {
     await prefs.setStringList('saved_devices', updatedDevices);
   }
 
-  void _loadState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedDevices = prefs.getStringList('saved_devices') ?? [];
-    final globalPub = prefs.getString('saved_topic_${widget.device.roomName}');
+  Future<void> _updateBrightness(double value) async {
+    setState(() {
+      _brightness = value.round().clamp(0, 255);
+      _saveState();
+    });
 
-    if (!mounted) return;
-
-    for (final deviceStr in savedDevices) {
-      final json = jsonDecode(deviceStr);
-      if (json['deviceId'] == widget.device.deviceId) {
-        setState(() {
-          _brightness = (json['brightness'] ?? _brightness).clamp(0, 100);
-          _isOn = json['isOn'] ?? _isOn;
-          _location = (json['location'] ?? _location).toString();
-          _roomName = (json['roomName'] ?? _roomName).toString();
-          _elementId = (json['element'] ?? _elementId).toString();
-          _mqttTopic = globalPub ?? _mqttTopic; // safe assignment
-          internalUpdate = true;
-        });
-        return;
-      }
+    if (!widget.mqttService.isConnected) {
+      print("⚠️ MQTT NOT CONNECTED! Cannot send brightness update.");
+      return;
     }
-  }
 
-  void _handleBrightnessUpdate() {
-    if (!mounted) return;
-
-    final deviceKey = widget.device.deviceId;
-    final notifierValue = brightnessNotifiers[deviceKey]?.value ?? _brightness;
-
-    if (!sliderActive) {
-      setState(() {
-        internalUpdate = true;
-        _brightness = notifierValue;
-      });
-    }
-  }
-
-  void _updateBrightness(double value) {
-    setState(() => _brightness = value.round().clamp(1, 100));
-    _saveState();
-
-    final message = '#*2*$_elementId*2*$_brightness*#';
-
-    if (widget.mqttService.isConnected) {
+    for (String elementId in _elements) {
+      String message = '#*2*$elementId*2*$_brightness*#';
       widget.mqttService.publish(_mqttTopic, message);
+
+      await Future.delayed(const Duration(milliseconds:10));
+
     }
   }
 
-  void _toggleSwitch(bool value) {
+  Future<void> _toggleSwitch(bool value) async {
+    if (_isOn == value) return;
+
     setState(() => _isOn = value);
-    widget.onToggle(value);
     _saveState();
+    deviceRefreshNotifier.value = !deviceRefreshNotifier.value;
 
-    final message = value
-        ? '#*2*$_elementId*2*$_brightness*#'
-        : '#*2*$_elementId*2*0*#';
+    final prefs = await SharedPreferences.getInstance();
 
-    if (widget.mqttService.isConnected) {
+    await prefs.setBool('${widget.device.deviceId}_isOn', value);
+
+
+    if (!widget.mqttService.isConnected) {
+      print("⚠️ MQTT NOT CONNECTED! Cannot send toggle message.");
+      return;
+    }
+
+    for (String elementId in _elements) {
+      String message = value
+          ? '#*2*$elementId*2*$_brightness*#'
+          : '#*2*$elementId*2*0*#';
       widget.mqttService.publish(_mqttTopic, message);
+      await Future.delayed(const Duration(milliseconds:10));
     }
   }
+
 
   Future<String?> _editFieldDialog(String title, String currentValue, String label) {
     final controller = TextEditingController(text: currentValue);
@@ -336,7 +353,6 @@ class _StripLightState extends State<Dimmer> {
     if (!brightnessNotifiers.containsKey(deviceKey)) {
       brightnessNotifiers[deviceKey] = ValueNotifier<int>(_brightness);
     }
-    ValueNotifier<int> deviceNotifier = brightnessNotifiers[deviceKey]!;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -417,6 +433,7 @@ class _StripLightState extends State<Dimmer> {
 
           return Stack(
             children: [
+              // Background tap to dismiss panel
               GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () {
@@ -434,7 +451,9 @@ class _StripLightState extends State<Dimmer> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
+                          // Spacer to avoid overlap
                           const SizedBox(height: 90),
+
                           SizedBox(
                             height: screenHeight * 0.8,
                             child: Column(
@@ -497,9 +516,9 @@ class _StripLightState extends State<Dimmer> {
                                         child: Opacity(
                                           opacity: _isOn ? 1.0 : 0.5,
                                           child: Text(
-                                            '${((_brightness / 255) * 100).clamp(1, 100).round()}%',
+                                            '${_brightness.clamp(1, 100)}%',
                                             style: TextStyle(
-                                              color: (_brightness / 255) > (54 / 255)
+                                              color: _brightness > 21
                                                   ? Colors.black
                                                   : Colors.white,
                                               fontSize: percentageTextSize,
@@ -508,6 +527,7 @@ class _StripLightState extends State<Dimmer> {
                                           ),
                                         ),
                                       ),
+
                                       Opacity(
                                         opacity: _isOn ? 1.0 : 0.4,
                                         child: RotatedBox(
@@ -527,40 +547,23 @@ class _StripLightState extends State<Dimmer> {
                                               ),
                                               child: Slider(
                                                 min: 1,
-                                                max: 100, // slider shows 1-100
+                                                max: 100,
                                                 divisions: 99,
-                                                value: ((_brightness / 255) * 100).clamp(1.0, 100.0), // map 1-255 to 1-100
+                                                value: _brightness.toDouble().clamp(1.0, 100.0),
                                                 onChanged: (value) {
                                                   if (!_isOn) {
-                                                    _toggleSwitch(true);
+                                                    return;
                                                   }
-                                                  // Map 1-100 slider value back to 1-255 for internal use
-                                                  int mappedBrightness = ((value / 100) * 255).round().clamp(1, 255);
 
-                                                  setState(() {
-                                                    _brightness = mappedBrightness;
-                                                    sliderActive = true;
-                                                  });
+                                                  setState(() => _brightness = value.round());
 
-                                                  _pauseTimer?.cancel();
-                                                  _pauseTimer = Timer(
-                                                    const Duration(milliseconds: 300),
-                                                        () => _updateBrightness(mappedBrightness as double),
-                                                  );
                                                 },
+
                                                 onChangeEnd: (value) {
-                                                  int mappedBrightness = ((value / 100) * 255).round().clamp(1, 255);
-                                                  _pauseTimer?.cancel();
-                                                  _updateBrightness(mappedBrightness as double);
-
-                                                  if (deviceNotifier.value != mappedBrightness) {
-                                                    deviceNotifier.value = mappedBrightness;
-                                                  }
-
-                                                  sliderActive = false;
+                                                  if (!_isOn) return;
+                                                  _updateBrightness(value);
                                                 },
                                               ),
-
                                             ),
                                           ),
                                         ),

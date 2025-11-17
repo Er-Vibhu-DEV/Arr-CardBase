@@ -41,6 +41,8 @@ class _Relay extends State<Relay> {
   String _mqttTopic = '';
   bool _showFirstContainer = false;
   bool _showSecondContainer = false;
+  List<String> _elements = [];
+
 
   @override
   void initState() {
@@ -91,26 +93,44 @@ class _Relay extends State<Relay> {
           _isOn = json['isOn'] ?? _isOn;
           _location = (json['location'] ?? _location).toString();
           _roomName = (json['roomName'] ?? _roomName).toString();
-          _elementId = (json['element'] ?? _elementId).toString();
-          _mqttTopic = globalPub ?? _mqttTopic; // safe assignment
-          internalUpdate = true;
+          _mqttTopic = globalPub ?? _mqttTopic;
+          _elements = (prefs.getString('${widget.device.deviceId}_elements') ?? widget.device.element)
+
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+
         });
+        print("📡 Loaded MQTT Topic: $_mqttTopic");
+        print("🏠 Loaded Room: $_roomName");
+        print("🧩 Loaded Elements: $_elements");
         return;
       }
     }
   }
 
-  void _toggleSwitch(bool value) {
+  Future<void> _toggleSwitch(bool value) async {
+    if (_isOn == value) return;
+
     setState(() => _isOn = value);
-    widget.onToggle(value);
     _saveState();
+    deviceRefreshNotifier.value = !deviceRefreshNotifier.value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('${widget.device.deviceId}_isOn', value);
 
-    final message = value
-        ? '#*2*$_elementId*2*1*#'
-        : '#*2*$_elementId*2*0*#';
 
-    if (widget.mqttService.isConnected) {
+    if (!widget.mqttService.isConnected) {
+      print("⚠️ MQTT NOT CONNECTED! Cannot send toggle message.");
+      return;
+    }
+
+    for (String elementId in _elements) {
+      String message = value
+          ? '#*2*$elementId*2*1*#'
+          : '#*2*$elementId*2*0*#';
       widget.mqttService.publish(_mqttTopic, message);
+      await Future.delayed(const Duration(milliseconds:10));
     }
   }
 

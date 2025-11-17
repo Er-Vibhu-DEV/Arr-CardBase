@@ -2,14 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:provider/provider.dart';
 import 'package:smart_control/Devices_Structure/Devices_Structure_Json.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../main.dart';
 
 class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
   late MqttServerClient _client;
@@ -62,7 +60,6 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
   int? lastNotifiedFullLevel;
   int? lastNotifiedTurnOnLevel;
   int? lastNotifiedTurnOffLevel;
-
 
   MQTTService() {
     WidgetsBinding.instance.addObserver(this);
@@ -135,25 +132,6 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-
-  // Future<String> _generateClientId() async {
-  //   final DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-  //   String deviceId = '';
-  //   String deviceName = '';
-  //
-  //   if (Platform.isAndroid) {
-  //     AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-  //     deviceId = androidInfo.androidId ?? 'unknown';
-  //     deviceName = androidInfo.model ?? 'Android';
-  //   } else if (Platform.isIOS) {
-  //     IosDeviceInfo iosInfo = await deviceInfo.iosInfo;
-  //     deviceId = iosInfo.identifierForVendor ?? 'unknown';
-  //     deviceName = iosInfo.name ?? 'iPhone';
-  //   }
-  //
-  //   return 'Swaja_App_${deviceName.replaceAll(' ', '_')}_$deviceId';
-  // }
-
   Future<void> connectWithSavedCredentials() async {
     final prefs = await SharedPreferences.getInstance();
     String username = prefs.getString('mqtt_username') ?? '';
@@ -206,6 +184,7 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
     _updateConnectionStatus(true);
     print("✅ Successfully connected to MQTT!");
 
+    // Re-subscribe to saved topics if any
     SharedPreferences prefs = await SharedPreferences.getInstance();
     List<String> savedTopics = prefs.getStringList('saved_subscribeTopics') ?? [];
 
@@ -216,12 +195,13 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
         if (_client.connectionStatus?.state == MqttConnectionState.connected) {
           _client.subscribe(topic, MqttQos.atLeastOnce);
           _subscribedTopics.add(topic);
-          // print("✅ Subscribed to: $topic");
         }
       }
     } else {
       print("⚠️ No saved topics found to subscribe.");
     }
+
+    await publishToAllTopics();
   }
 
   void _onDisconnected() {
@@ -411,21 +391,6 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
     return regex.hasMatch(message);
   }
 
-  bool _isValidMessage109(String message) {
-    RegExp regex = RegExp(r'^#\*109\*[^*]+\*[^*]+\*[^*]+\*#$');
-    return regex.hasMatch(message);
-  }
-
-  bool _isValidMessage110(String message) {
-    RegExp regex = RegExp(r'^#\*110\*[^*]+\*[^*]+\*[^*]+\*#$');
-    return regex.hasMatch(message);
-  }
-
-  bool _isValidMessage123(String message) {
-    RegExp regex = RegExp(r'^#\*123\*[^*]+\*[^*]+\*[^*]+\*[^*]+\*#$');
-    return regex.hasMatch(message);
-  }
-
   void _onMessageReceived(List<MqttReceivedMessage<MqttMessage>> event) async {
     final MqttPublishMessage receivedMessage = event[0].payload as MqttPublishMessage;
     final String topic = event[0].topic;
@@ -473,64 +438,6 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
 
       // ✅ Handle parsed message
       handleParsedMessage105(oppCode, element, brightness, data1, data2,topic);
-    }
-
-    else if (_isValidMessage109(message)) {
-      // ✅ Message is valid, parse and print data
-      List<String> parts = _parseMessage(message);
-      String oppCode = parts[0];
-      String element = parts[1];
-      String data1T = parts[2];
-      String data2T = parts[3];
-
-      // ✅ Print parsed data
-      print("✅ Parsed MQTT Message:");
-      print("🔹 Operation Code: $oppCode");
-      print("🔹 Element: $element");
-      print("🔹 Data1T: $data1T");
-      print("🔹 Data2T: $data2T");
-
-      // ✅ Handle parsed message
-      handleParsedMessageTH(oppCode, element,data1T,data2T);
-    }
-
-    else if (_isValidMessage110(message)) {
-      // ✅ Message is valid, parse and print data
-      List<String> parts = _parseMessage(message);
-      String oppCode = parts[0];
-      String element = parts[1];
-      String data1H = parts[2];
-      String data2H = parts[3];
-
-      // ✅ Print parsed data
-      print("✅ Parsed MQTT Message:");
-      print("🔹 Operation Code: $oppCode");
-      print("🔹 Element: $element");
-      print("🔹 Data1T: $data1H");
-      print("🔹 Data2T: $data2H");
-
-      // ✅ Handle parsed message
-      handleParsedMessageTH(oppCode, element,data1H,data2H);
-    }
-
-    else if (_isValidMessage123(message)) {
-      // ✅ Message is valid, parse and print data
-      List<String> parts = _parseMessage(message);
-      String oppCode = parts[0];
-      String element = parts[1];
-      String currentData1 = parts[2];
-      String currentData2 = parts[3];
-      String averageData = parts[4];
-      // ✅ Print parsed data
-      print("✅ Parsed MQTT Message:");
-      print("🔹 Operation Code: $oppCode");
-      print("🔹 Element: $element");
-      print("🔹 Current Data1: $currentData1");
-      print("🔹 Current Data2: $currentData2");
-      print("🔹 Average Data: $averageData");
-
-      // ✅ Handle parsed message
-      handleParsedMessage123(oppCode, element, currentData1, currentData2, averageData);
     }
 
     else {
@@ -724,138 +631,6 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  void handleParsedMessageTH(String oppCode, String element, String data1, String data2) {
-    print("📩 Received TH message → oppCode: $oppCode, data1: $data1, data2: $data2");
-
-    final context = navigatorKey.currentContext;
-    if (context == null) {
-      print("❌ navigatorKey.currentContext is null");
-      return;
-    }
-
-    final mqttService = Provider.of<MQTTService>(context, listen: false);
-
-    int? d1 = int.tryParse(data1);
-    int? d2 = int.tryParse(data2);
-
-    if (d1 == null || d2 == null) {
-      print("❌ Invalid values for temperature/humidity → data1: $data1, data2: $data2");
-      return;
-    }
-
-    if (oppCode == "109") {
-      mqttService.setTemperature(d1, d2);
-    } else if (oppCode == "110") {
-      mqttService.setHumidity(d1, d2);
-    } else {
-      print("❌ Unknown oppCode in TH message: $oppCode");
-    }
-  }
-
-  void handleParsedMessage123(String oppCode, String element, String currentData1, String currentData2, String averageData) {
-    print(
-        "📩 Received Water Level message → oppCode: $oppCode, Element: $element, data1: $currentData1, data2: $currentData2, data3: $averageData");
-
-    final context = navigatorKey.currentContext;
-    if (context == null) {
-      print("❌ navigatorKey.currentContext is null");
-      return;
-    }
-
-    final mqttService = Provider.of<MQTTService>(context, listen: false);
-    // final notificationService = NotificationService(); // Ensure this is your notification class instance
-
-    int? avgLevel = int.tryParse(averageData);
-
-    if (avgLevel == null) {
-      print("❌ Invalid average water level value: $averageData");
-      return;
-    }
-
-    if (oppCode == "123") {
-      mqttService.setWaterLevel(avgLevel);
-
-      if (avgLevel > 55 || avgLevel < 24) {
-        print("🔕 Ignored value: $avgLevel (out of 30–55 range)");
-        return;
-      }
-
-// // 🔁 Notify when empty (50–51)
-//       if (avgLevel >= 50 && avgLevel <= 51) {
-//         if (lastNotifiedEmptyLevel != avgLevel) {
-//           notificationService.showNotification(
-//             id: 2,
-//             title: 'Water Tank Status',
-//             body: '⚠️ Water tank is empty!',
-//           );
-//           lastSentWaterLevelStatus = 'empty';
-//           lastNotifiedEmptyLevel = avgLevel;
-//         }
-//
-//         // Reset motor turn-on so it can happen again
-//         lastMotorControlMessage = null;
-//       }
-//
-// // 🔁 Notify when very low (52–55): "turn on motor"
-//       else if (avgLevel >= 52 && avgLevel <= 55) {
-//         if (lastNotifiedTurnOnLevel != avgLevel) {
-//           notificationService.showNotification(
-//             id: 3,
-//             title: 'Motor Alert',
-//             body: '🛠️ Water is low. Please turn on the motor!',
-//           );
-//           lastMotorControlMessage = 'turn_on';
-//           lastNotifiedTurnOnLevel = avgLevel;
-//         }
-//
-//         // Reset empty state so it can re-trigger later
-//         lastSentWaterLevelStatus = null;
-//         lastNotifiedEmptyLevel = null;
-//       }
-//
-// // 🔁 Notify when full (32–33)
-//       else if (avgLevel >= 26 && avgLevel <= 27) {
-//         if (lastNotifiedFullLevel != avgLevel) {
-//           notificationService.showNotification(
-//             id: 2,
-//             title: 'Water Tank Status',
-//             body: '🚰 Water tank is full!',
-//           );
-//           lastSentWaterLevelStatus = 'full';
-//           lastNotifiedFullLevel = avgLevel;
-//         }
-//
-//         lastMotorControlMessage = null;
-//         lastNotifiedTurnOffLevel = null;
-//       }
-//
-// // 🔁 Notify when overflowing (30–31): "turn off motor"
-//       else if (avgLevel >= 24 && avgLevel < 26) {
-//         if (lastNotifiedTurnOffLevel != avgLevel) {
-//           notificationService.showNotification(
-//             id: 3,
-//             title: 'Motor Alert',
-//             body: '⚠️ Water is overflowing. Please turn off the motor!',
-//           );
-//           lastMotorControlMessage = 'turn_off';
-//           lastNotifiedTurnOffLevel = avgLevel;
-//         }
-//
-//         lastSentWaterLevelStatus = null;
-//         lastNotifiedFullLevel = null;
-//       }
-
-
-
-      else {
-        lastSentWaterLevelStatus = null;
-        lastMotorControlMessage = null;
-      }
-    } else {
-      print("❌ Unknown oppCode for water level: $oppCode");
-    }
-  }
-
   Future<int> getRealTimeBrightness() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _lastReceivedBrightness = prefs.getInt('last_brightness') ?? 0;
@@ -902,7 +677,7 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
 
     List<String> parts = message.split('*');
 
-    // ✅ Allow publish if EITHER condition is valid
+
     if (!(parts.length == 6 || message.startsWith('#*3*'))) {
       print("⛔ Invalid message format, not publishing: $message");
       return;
@@ -953,65 +728,37 @@ class MQTTService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  // Future<void> publishToAllTopics() async {
-  //   if (!_isConnected) {
-  //     print("⚠️ Cannot publish, MQTT is not connected.");
-  //     return;
-  //   }
-  //
-  //   final prefs = await SharedPreferences.getInstance();
-  //   final keys = prefs.getKeys();
-  //
-  //   // 🔹 Collect all publish topics (Map<roomKey, topic>)
-  //   final publishTopics = keys
-  //       .where((key) => key.startsWith("saved_topic_"))
-  //       .map((key) => MapEntry(key, prefs.getString(key)))
-  //       .where((entry) => entry.value != null && entry.value!.isNotEmpty)
-  //       .toList();
-  //
-  //   if (publishTopics.isEmpty) {
-  //     print("⚠️ No publish topics found in SharedPreferences.");
-  //     return;
-  //   }
-  //
-  //   // 🔹 Track already sent (topic + message) pairs
-  //   final sentCommands = <String>{};
-  //
-  //   for (final entry in publishTopics) {
-  //     final key = entry.key;
-  //     final topic = entry.value!;
-  //
-  //     // Default message
-  //     const defaultMessage = "#*10*1*1*1*#";
-  //     final commandKey = "$topic|$defaultMessage";
-  //
-  //     if (!sentCommands.contains(commandKey)) {
-  //       publish(topic, defaultMessage);
-  //       sentCommands.add(commandKey);
-  //     }
-  //
-  //     // ✅ Extra commands only for Engineering Room
-  //     if (key == "saved_topic_Engineering Room") {
-  //       final extraMessages = [
-  //         "#*2*34*1*2*#",
-  //         "#*2*37*1*2*#",
-  //         "#*2*37*1*3*#",
-  //       ];
-  //
-  //       for (final msg in extraMessages) {
-  //         final extraKey = "$topic|$msg";
-  //         if (!sentCommands.contains(extraKey)) {
-  //           publish(topic, msg);
-  //           sentCommands.add(extraKey);
-  //         }
-  //       }
-  //
-  //       print("🚀 Extra Engineering Room commands sent.");
-  //     }
-  //   }
-  //
-  //   print("✅ Message sent to all publish topics.");
-  // }
+  Future<void> publishToAllTopics() async {
+    if (!_isConnected) {
+      print("⚠️ Cannot publish, MQTT is not connected.");
+      return;
+    }
+
+    final topicElementsMap = {
+      // "arr/left/in": [5,6,7,18,19,20],
+      "arr/center/in": [7,8,24,25,26],
+    };
+
+    final sentCommands = <String>{};
+
+    for (final entry in topicElementsMap.entries) {
+      final topic = entry.key;
+      final elements = entry.value;
+
+      for (final element in elements) {
+        final message = "#*2*$element*2*1*#";
+        final commandKey = "$topic|$message";
+
+        if (!sentCommands.contains(commandKey)) {
+          publish(topic, message);
+          sentCommands.add(commandKey);
+          await Future.delayed(const Duration(milliseconds: 100));
+        }
+      }
+    }
+
+    print("✅ Messages sent to all predefined topics and elements.");
+  }
 
 
   void _onSubscribed(String topic) => print("✅✅Subscribed to:: $topic");

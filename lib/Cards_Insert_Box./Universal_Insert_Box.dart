@@ -6,13 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../Devices_Structure/Devices_Structure_Json.dart';
 import '../MQTT_STRUCTURE/MQTT_SETUP.dart';
 
-Future<Device?> universalInsertBox({
-  required BuildContext context,
-  required String selectedOption,
-  required String roomName,
-  required Function(String) updateTopicsCallback,
-  required Function(Device) updateGridCallback,
-}) async {
+Future<Device?> universalInsertBox({required BuildContext context, required String selectedOption, required String roomName, required Function(String) updateTopicsCallback, required Function(Device) updateGridCallback,}) async {
   final deviceIdController = TextEditingController();
   final locationController = TextEditingController();
   final elementController = TextEditingController();
@@ -27,28 +21,18 @@ Future<Device?> universalInsertBox({
 
   int getDefaultBrightness(String deviceType) {
     if (deviceType == 'Dimmer') return 50;
-    if (deviceType == 'Exhaust') return 2;
-    if (deviceType == 'Fan') return 4;
     if (deviceType == 'SubNode Supply' || deviceType == 'Strip Light') return 128;
-    return 100;
+    return 128;
   }
 
   final deviceIconSvgMapping = {
     'Dimmer': 'assets/icons/Card_Icons/ListDimmer.svg',
     'SubNode Supply': 'assets/icons/Card_Icons/ListSubnode.svg',
     'Strip Light': 'assets/icons/Card_Icons/ListStrip.svg',
-    'Fan': 'assets/icons/Card_Icons/ListFan.svg',
-    'AC': 'assets/icons/Card_Icons/ListAC.svg',
-    'Curtains': 'assets/icons/Card_Icons/ListBlinds.svg',
-    'Exhaust': 'assets/icons/Card_Icons/ListExhaust.svg',
     'Relay': 'assets/icons/Card_Icons/ListRelay.svg',
-    'Sensors (Occupancy)': 'assets/icons/Card_Icons/ListFan.svg',
-    'Individual Subnode': 'assets/icons/Card_Icons/ListSubnode.svg',
-    'Individual Strip': 'assets/icons/Card_Icons/ListStrip.svg',
-    'Group device': 'assets/icons/Card_Icons/ListGroup.svg',
-    'RGB Strip': 'assets/icons/Card_Icons/ListStrip.svg',
+    'Group Strip': 'assets/icons/Card_Icons/ListGroupStrip.svg',
+    'Group Light': 'assets/icons/Card_Icons/ListGroupLight.svg',
     'SMPS' : 'assets/icons/Card_Icons/ListStrip.svg',
-
   };
 
   bool isDuplicate = false;
@@ -135,25 +119,12 @@ Future<Device?> universalInsertBox({
               SizedBox(
                 height: 50,
                 width: 45,
-                child: selectedOption == 'RGB Strip'
-                    ? ShaderMask(
-                  shaderCallback: (bounds) => LinearGradient(
-                    colors: [Colors.red, Colors.green, Colors.blue],
-                    stops: [0.25, 0.5, 0.7],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ).createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
-                  child: SvgPicture.asset(
-                    deviceIconSvgMapping[selectedOption] ?? 'assets/icons/Card_Icons/Null.svg',
-                    fit: BoxFit.contain,
-                    color: Colors.white,
-                  ),
-                )
-                    : SvgPicture.asset(
+                child: SvgPicture.asset(
                   deviceIconSvgMapping[selectedOption] ?? 'assets/icons/Card_Icons/Null.svg',
                   fit: BoxFit.contain,
                 ),
               ),
+
               const SizedBox(width: 10),
               Expanded(
                 child: Text(selectedOption, overflow: TextOverflow.ellipsis),
@@ -192,10 +163,10 @@ Future<Device?> universalInsertBox({
                 TextField(
                   controller: elementController,
                   decoration: const InputDecoration(
-                      labelText: 'Element', border: OutlineInputBorder()),
+                      labelText: 'Element IDs', border: OutlineInputBorder()),
                   onChanged: (_) {
                     validateForm();
-                    setState(() => updateDeviceId()); // Update deviceId as element changes
+                    setState(() => updateDeviceId());
                   },
                 ),
                 const SizedBox(height: 10),
@@ -303,18 +274,13 @@ Future<Device?> universalInsertBox({
                 String deviceId = '${roomPrefix}_${listItemPrefix}_$element';
 
 
-                // Determine default brightness based on device type
                 int defaultBrightness;
                 if (selectedOption == 'Dimmer') {
                   defaultBrightness = 50;
-                } else if (selectedOption == 'Exhaust') {
-                  defaultBrightness = 2;
-                } else if (selectedOption == 'Fan') {
-                  defaultBrightness = 4;
                 } else if (selectedOption == 'SubNode Supply' || selectedOption == 'Strip Light') {
                   defaultBrightness = 128;
                 } else {
-                  defaultBrightness = 100;
+                  defaultBrightness = 128;
                 }
 
 

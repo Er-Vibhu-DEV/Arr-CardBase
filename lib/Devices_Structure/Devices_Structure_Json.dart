@@ -84,7 +84,7 @@ const Map<String, IconData> iconMapping = {
   'AC': Icons.ac_unit,
   'Curtains': Icons.window,
   'Exhaust': Icons.wind_power_outlined,
-  'Appliance (Relay)': Icons.power,
+  'Relay': Icons.power,
   'Sensors (Occupancy)': Icons.sensors,
   'Individual device': Icons.devices_other,
   'Group device': Icons.group_work_outlined,
